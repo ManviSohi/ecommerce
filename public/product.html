@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Details - ShopEasy</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <div class="logo">ShopEasy</div>
+      <div class="nav-links" id="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <a href="/index.html" class="back-link">&larr; Back to products</a>
+    <div id="product-detail">
+      <p class="empty-msg">Loading...</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const id = new URLSearchParams(window.location.search).get('id');
+    const container = document.getElementById('product-detail');
+
+    async function loadProduct() {
+      if (!id) {
+        container.innerHTML = '<p class="empty-msg">No product specified.</p>';
+        return;
+      }
+      try {
+        const p = await api(`/products/${id}`);
+        container.innerHTML = `
+          <div class="detail-grid">
+            <div><img src="${p.image}" alt="${escapeHtml(p.name)}" /></div>
+            <div class="detail-info">
+              <div class="category">${escapeHtml(p.category)}</div>
+              <h1>${escapeHtml(p.name)}</h1>
+              <div class="price">${formatPrice(p.price)}</div>
+              <p class="desc">${escapeHtml(p.description)}</p>
+              <p class="stock">${p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}</p>
+              <div class="qty-row">
+                <label for="qty">Qty:</label>
+                <input type="number" id="qty" value="1" min="1" max="${p.stock}" />
+              </div>
+              <button class="btn" id="add-btn" ${p.stock === 0 ? 'disabled' : ''}>Add to Cart</button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('add-btn').addEventListener('click', () => {
+          const qty = Math.max(1, parseInt(document.getElementById('qty').value) || 1);
+          Cart.add(p.id, qty);
+          const btn = document.getElementById('add-btn');
+          btn.textContent = 'Added to cart!';
+          setTimeout(() => btn.textContent = 'Add to Cart', 1200);
+        });
+      } catch (e) {
+        container.innerHTML = `<p class="empty-msg">Error: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    loadProduct();
+  </script>
+</body>
+</html>

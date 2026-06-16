@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register - ShopEasy</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <div class="logo">ShopEasy</div>
+      <div class="nav-links" id="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="form-card">
+      <h2>Create Account</h2>
+      <form id="register-form">
+        <div class="field">
+          <label for="name">Name</label>
+          <input type="text" id="name" required />
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" minlength="6" required />
+        </div>
+        <button type="submit" class="btn btn-block">Register</button>
+        <div id="msg"></div>
+      </form>
+      <div class="form-footer">
+        Already have an account? <a href="/login.html">Login</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('msg');
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        await api('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+        window.location.href = '/index.html';
+      } catch (err) {
+        msg.innerHTML = `<p class="error-msg">${escapeHtml(err.message)}</p>`;
+      }
+    });
+  </script>
+</body>
+</html>

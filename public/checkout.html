@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout - ShopEasy</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <div class="logo">ShopEasy</div>
+      <div class="nav-links" id="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">Checkout</h1>
+    <div id="checkout-container">
+      <p class="empty-msg">Loading...</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const container = document.getElementById('checkout-container');
+
+    async function init() {
+      const cartItems = Cart.get();
+      if (cartItems.length === 0) {
+        container.innerHTML = '<p class="empty-msg">Your cart is empty. <a href="/index.html">Browse products</a></p>';
+        return;
+      }
+
+      let user;
+      try {
+        user = await api('/auth/me');
+      } catch (e) {
+        container.innerHTML = `<p class="empty-msg">Please <a href="/login.html?redirect=checkout">log in</a> to checkout.</p>`;
+        return;
+      }
+
+      try {
+        const products = await Promise.all(cartItems.map(item => api(`/products/${item.productId}`).catch(() => null)));
+        let total = 0;
+        let itemsHtml = '';
+        cartItems.forEach((item, idx) => {
+          const p = products[idx];
+          if (!p) return;
+          const lineTotal = p.price * item.quantity;
+          total += lineTotal;
+          itemsHtml += `<div class="order-item-row"><span>${escapeHtml(p.name)} x${item.quantity}</span><span>${formatPrice(lineTotal)}</span></div>`;
+        });
+
+        container.innerHTML = `
+          <div class="form-card" style="max-width:520px;">
+            <h2>Order Summary</h2>
+            ${itemsHtml}
+            <div class="total-row" style="margin-top:0.75rem;border-top:1px solid var(--border);padding-top:0.75rem;">
+              <span>Total</span><span>${formatPrice(total)}</span>
+            </div>
+            <hr style="margin:1.25rem 0;border:none;border-top:1px solid var(--border);" />
+            <div class="field">
+              <label for="address">Shipping Address</label>
+              <textarea id="address" rows="3" placeholder="Street, City, State, ZIP"></textarea>
+            </div>
+            <button class="btn btn-block" id="place-order-btn">Place Order</button>
+            <div id="checkout-msg"></div>
+          </div>
+        `;
+
+        document.getElementById('place-order-btn').addEventListener('click', async () => {
+          const address = document.getElementById('address').value.trim();
+          const msg = document.getElementById('checkout-msg');
+          if (!address) {
+            msg.innerHTML = '<p class="error-msg">Please enter a shipping address.</p>';
+            return;
+          }
+
+          try {
+            const order = await api('/orders', {
+              method: 'POST',
+              body: JSON.stringify({
+                items: cartItems.map(i => ({ productId: i.productId, quantity: i.quantity })),
+                shippingAddress: address
+              })
+            });
+            Cart.clear();
+            msg.innerHTML = `<p class="success-msg">Order #${order.orderId} placed successfully!</p>`;
+            setTimeout(() => window.location.href = '/orders.html', 1200);
+          } catch (e) {
+            msg.innerHTML = `<p class="error-msg">${escapeHtml(e.message)}</p>`;
+          }
+        });
+      } catch (e) {
+        container.innerHTML = `<p class="empty-msg">Error: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

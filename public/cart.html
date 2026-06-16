@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cart - ShopEasy</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <div class="logo">ShopEasy</div>
+      <div class="nav-links" id="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">Your Cart</h1>
+    <div id="cart-container">
+      <p class="empty-msg">Loading...</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const container = document.getElementById('cart-container');
+
+    async function loadCart() {
+      const cartItems = Cart.get();
+      if (cartItems.length === 0) {
+        container.innerHTML = '<p class="empty-msg">Your cart is empty. <a href="/index.html">Browse products</a></p>';
+        return;
+      }
+
+      try {
+        // Fetch product details for each cart item
+        const products = await Promise.all(cartItems.map(item => api(`/products/${item.productId}`).catch(() => null)));
+
+        let html = '';
+        let total = 0;
+
+        cartItems.forEach((item, idx) => {
+          const p = products[idx];
+          if (!p) return;
+          const lineTotal = p.price * item.quantity;
+          total += lineTotal;
+          html += `
+            <div class="cart-item" data-id="${p.id}">
+              <img src="${p.image}" alt="${escapeHtml(p.name)}" />
+              <div class="info">
+                <h4><a href="/product.html?id=${p.id}">${escapeHtml(p.name)}</a></h4>
+                <div class="unit-price">${formatPrice(p.price)} each</div>
+              </div>
+              <div class="qty-controls">
+                <button class="dec">-</button>
+                <span class="qty">${item.quantity}</span>
+                <button class="inc">+</button>
+              </div>
+              <div class="line-total">${formatPrice(lineTotal)}</div>
+              <button class="remove-btn">Remove</button>
+            </div>
+          `;
+        });
+
+        html += `
+          <div class="cart-summary">
+            <div class="total-row"><span>Total</span><span>${formatPrice(total)}</span></div>
+            <button class="btn btn-block" id="checkout-btn">Proceed to Checkout</button>
+          </div>
+        `;
+
+        container.innerHTML = html;
+
+        container.querySelectorAll('.cart-item').forEach(el => {
+          const id = Number(el.dataset.id);
+          const item = cartItems.find(i => i.productId === id);
+
+          el.querySelector('.inc').addEventListener('click', () => {
+            Cart.updateQuantity(id, item.quantity + 1);
+            loadCart();
+          });
+          el.querySelector('.dec').addEventListener('click', () => {
+            Cart.updateQuantity(id, item.quantity - 1);
+            loadCart();
+          });
+          el.querySelector('.remove-btn').addEventListener('click', () => {
+            Cart.remove(id);
+            loadCart();
+          });
+        });
+
+        document.getElementById('checkout-btn').addEventListener('click', () => {
+          window.location.href = '/checkout.html';
+        });
+      } catch (e) {
+        container.innerHTML = `<p class="empty-msg">Error: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    loadCart();
+  </script>
+</body>
+</html>

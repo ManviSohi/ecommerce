@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Orders - ShopEasy</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <div class="logo">ShopEasy</div>
+      <div class="nav-links" id="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">Your Orders</h1>
+    <div id="orders-container">
+      <p class="empty-msg">Loading...</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const container = document.getElementById('orders-container');
+
+    async function loadOrders() {
+      try {
+        await api('/auth/me');
+      } catch (e) {
+        container.innerHTML = `<p class="empty-msg">Please <a href="/login.html">log in</a> to view your orders.</p>`;
+        return;
+      }
+
+      try {
+        const orders = await api('/orders');
+        if (orders.length === 0) {
+          container.innerHTML = '<p class="empty-msg">You have no orders yet. <a href="/index.html">Start shopping</a></p>';
+          return;
+        }
+
+        container.innerHTML = orders.map(order => `
+          <div class="order-card">
+            <div class="order-head">
+              <div>
+                <strong>Order #${order.id}</strong> &middot;
+                <span class="status-badge">${escapeHtml(order.status)}</span>
+              </div>
+              <div>${new Date(order.created_at).toLocaleString()}</div>
+            </div>
+            ${order.items.map(item => `
+              <div class="order-item-row">
+                <span>${escapeHtml(item.name)} x${item.quantity}</span>
+                <span>${formatPrice(item.price * item.quantity)}</span>
+              </div>
+            `).join('')}
+            <div class="order-item-row" style="font-weight:700;border-top:1px solid var(--border);margin-top:0.4rem;padding-top:0.4rem;">
+              <span>Total</span><span>${formatPrice(order.total)}</span>
+            </div>
+            <div style="margin-top:0.5rem;font-size:0.85rem;color:var(--muted);">
+              Shipping to: ${escapeHtml(order.shipping_address)}
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        container.innerHTML = `<p class="empty-msg">Error: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>

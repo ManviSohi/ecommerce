@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopEasy - Products</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <nav class="nav">
+      <div class="logo">ShopEasy</div>
+      <div class="nav-links" id="nav-links"></div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1 class="page-title">Products</h1>
+    <div class="toolbar">
+      <input type="text" id="search-input" placeholder="Search products..." />
+      <select id="category-select">
+        <option value="">All categories</option>
+      </select>
+    </div>
+    <div class="product-grid" id="product-grid">
+      <p class="empty-msg">Loading products...</p>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const grid = document.getElementById('product-grid');
+    const searchInput = document.getElementById('search-input');
+    const categorySelect = document.getElementById('category-select');
+
+    let debounceTimer;
+
+    async function loadCategories() {
+      try {
+        const cats = await api('/products/categories');
+        cats.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          categorySelect.appendChild(opt);
+        });
+      } catch (e) {}
+    }
+
+    async function loadProducts() {
+      const params = new URLSearchParams();
+      if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
+      if (categorySelect.value) params.set('category', categorySelect.value);
+
+      try {
+        const products = await api(`/products?${params.toString()}`);
+        if (products.length === 0) {
+          grid.innerHTML = '<p class="empty-msg">No products found.</p>';
+          return;
+        }
+        grid.innerHTML = products.map(p => `
+          <div class="product-card">
+            <a href="/product.html?id=${p.id}"><img src="${p.image}" alt="${escapeHtml(p.name)}" /></a>
+            <div class="product-info">
+              <div class="category">${escapeHtml(p.category)}</div>
+              <h3><a href="/product.html?id=${p.id}">${escapeHtml(p.name)}</a></h3>
+              <div class="desc">${escapeHtml(p.description)}</div>
+              <div class="price">${formatPrice(p.price)}</div>
+              <button class="btn btn-block add-to-cart" data-id="${p.id}">Add to Cart</button>
+            </div>
+          </div>
+        `).join('');
+
+        grid.querySelectorAll('.add-to-cart').forEach(btn => {
+          btn.addEventListener('click', () => {
+            Cart.add(Number(btn.dataset.id), 1);
+            btn.textContent = 'Added!';
+            setTimeout(() => btn.textContent = 'Add to Cart', 1000);
+          });
+        });
+      } catch (e) {
+        grid.innerHTML = `<p class="empty-msg">Error loading products: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadProducts, 300);
+    });
+    categorySelect.addEventListener('change', loadProducts);
+
+    loadCategories();
+    loadProducts();
+  </script>
+</body>
+</html>
